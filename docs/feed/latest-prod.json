@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-02T08:06:08Z",
+  "updated_at": "2026-12-02T09:27:28Z",
   "mac": {
     "url": "https://github.com/centific-cn/OneformaClient-releases/releases/download/latest-prod/OneForma-modern-0.1.20.dmg"
   },
   "win": {
-    "url": "https://github.com/centific-cn/OneformaClient-releases/releases/download/latest-prod/OneForma-modern-0.1.16.exe"
+    "url": "https://github.com/centific-cn/OneformaClient-releases/releases/download/latest-prod/OneForma-modern-0.1.20.exe"
   }
 }
