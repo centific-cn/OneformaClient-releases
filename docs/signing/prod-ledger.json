@@ -134,5 +134,22 @@
     "timestamp_service": "CN=Microsoft Public RSA Time Stamping Authority, OU=nShield TSS ESN:7A00-05E0-D947, OU=Microsoft America Operations, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
     "cert_not_after": "2026-12-04T11:47:18.000Z",
     "signed": true
+  },
+  {
+    "version": "0.1.24",
+    "tag": "latest-prod",
+    "installers": [
+      {
+        "name": "OneForma-modern-0.1.24.exe",
+        "sha512": "XEHV+cmi7ILBA6csguXIyARTfmtG+wqqljqkWBI6iOmNTfY/s4W1NSQ4dEN9vlVCKG2QSLmEnQXECu7d1vgC0A==",
+        "size": 107581456
+      }
+    ],
+    "subject": "CN=\"Centific Global Solutions, Inc.\", O=\"Centific Global Solutions, Inc.\", L=Redmond, S=Washington, C=US",
+    "signing_eku": "1.3.6.1.4.1.311.97.650851225.189350563.223906827.5290468",
+    "thumbprint": "2D59004C7B95FD439970B4EEE7340FF26878E886",
+    "timestamp_service": "CN=Microsoft Public RSA Time Stamping Authority, OU=nShield TSS ESN:7D00-05E0-D947, OU=Microsoft America Operations, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+    "cert_not_after": "2026-12-10T12:02:02.000Z",
+    "signed": true
   }
 ]
