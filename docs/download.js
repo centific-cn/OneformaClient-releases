@@ -1,8 +1,50 @@
 (function () {
   var RELEASES_REPO = "centific-cn/OneformaClient-releases";
   var ALLOWED_PREFIX = "https://github.com/" + RELEASES_REPO + "/releases/download/";
+  // Hostnames that serve release binaries from same-origin /releases/<tag>/<file>.
+  // During Step 4 DNS cutover, add "download.oneforma.com" to this list to switch
+  // it to same-origin relative paths.
+  var SAME_ORIGIN_RELEASE_HOSTS = [
+    "oneformareleasesprod.z7.web.core.windows.net",
+    "oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net",
+  ];
+  var SAME_ORIGIN_RELEASE_TAGS = ["latest-prod/", "latest-qa/"];
   // This site serves the production release only. Other environments are GitHub Releases, not pages here.
   var RELEASE_TAG = "latest-prod";
+
+  function getCurrentHostname() {
+    if (typeof window !== "undefined" && window.location && window.location.hostname) {
+      return window.location.hostname;
+    }
+    return "";
+  }
+
+  function isSameOriginReleaseHost(hostname) {
+    var host = String(hostname !== undefined ? hostname : getCurrentHostname()).toLowerCase();
+    if (!host) {
+      return false;
+    }
+    return SAME_ORIGIN_RELEASE_HOSTS.some(function (allowed) {
+      return allowed.toLowerCase() === host;
+    });
+  }
+
+  function resolveDownloadUrl(url, hostname) {
+    if (!url || typeof url !== "string") {
+      return url;
+    }
+    if (!isSameOriginReleaseHost(hostname)) {
+      return url;
+    }
+    if (url.indexOf(ALLOWED_PREFIX) !== 0) {
+      return url;
+    }
+    var relPath = url.slice(ALLOWED_PREFIX.length);
+    var isSupportedTag = SAME_ORIGIN_RELEASE_TAGS.some(function (prefix) {
+      return relPath.indexOf(prefix) === 0;
+    });
+    return isSupportedTag ? "/releases/" + relPath : url;
+  }
 
   function versionFromAssetName(name) {
     var match = /OneForma-modern-(.+)\.(dmg|exe)/i.exec(name || "");
@@ -56,7 +98,7 @@
         versionEl.textContent = (versionFromAssetName(feedAsset.url) || "") + " · " + platformLabel;
       }
       if (button) {
-        button.href = feedAsset.url;
+        button.href = resolveDownloadUrl(feedAsset.url);
         button.removeAttribute("aria-disabled");
       }
       return;
@@ -102,7 +144,7 @@
           versionEl.textContent = (version ? version + " · " : "") + platformLabel;
         }
         if (button) {
-          button.href = asset.browser_download_url;
+          button.href = resolveDownloadUrl(asset.browser_download_url);
         }
       })
       .catch(function () {
@@ -175,10 +217,20 @@
     }
   }
 
-  window.OneformaDownload = {
+  var api = {
+    SAME_ORIGIN_RELEASE_HOSTS: SAME_ORIGIN_RELEASE_HOSTS,
+    isSameOriginReleaseHost: isSameOriginReleaseHost,
+    resolveDownloadUrl: resolveDownloadUrl,
     wireCard: wireCard,
     initSetupGuideTabs: initSetupGuideTabs,
     activateSetupGuide: activateSetupGuide,
     initPage: initPage,
   };
+
+  if (typeof window !== "undefined") {
+    window.OneformaDownload = api;
+  }
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
 })();
