@@ -9,6 +9,12 @@
     "oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net",
   ];
   var SAME_ORIGIN_RELEASE_TAGS = ["latest-prod/", "latest-qa/"];
+  // download.oneforma.com is still served by GitHub Pages (no /releases/ directory),
+  // so macOS installers (.dmg) there are linked to Azure Front Door by absolute URL.
+  // Windows installers (.exe) stay on GitHub Releases until the Windows cutover.
+  var FRONT_DOOR_MAC_DOWNLOAD_HOSTS = ["download.oneforma.com"];
+  var FRONT_DOOR_RELEASES_BASE =
+    "https://oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net/releases/";
   // This site serves the production release only. Other environments are GitHub Releases, not pages here.
   var RELEASE_TAG = "latest-prod";
 
@@ -29,11 +35,20 @@
     });
   }
 
+  function isFrontDoorMacDownloadHost(hostname) {
+    var host = String(hostname !== undefined ? hostname : getCurrentHostname()).toLowerCase();
+    return FRONT_DOOR_MAC_DOWNLOAD_HOSTS.some(function (allowed) {
+      return allowed.toLowerCase() === host;
+    });
+  }
+
   function resolveDownloadUrl(url, hostname) {
     if (!url || typeof url !== "string") {
       return url;
     }
-    if (!isSameOriginReleaseHost(hostname)) {
+    var sameOrigin = isSameOriginReleaseHost(hostname);
+    var frontDoorMac = !sameOrigin && isFrontDoorMacDownloadHost(hostname);
+    if (!sameOrigin && !frontDoorMac) {
       return url;
     }
     if (url.indexOf(ALLOWED_PREFIX) !== 0) {
@@ -43,7 +58,13 @@
     var isSupportedTag = SAME_ORIGIN_RELEASE_TAGS.some(function (prefix) {
       return relPath.indexOf(prefix) === 0;
     });
-    return isSupportedTag ? "/releases/" + relPath : url;
+    if (!isSupportedTag) {
+      return url;
+    }
+    if (sameOrigin) {
+      return "/releases/" + relPath;
+    }
+    return /\.dmg$/i.test(relPath) ? FRONT_DOOR_RELEASES_BASE + relPath : url;
   }
 
   function versionFromAssetName(name) {
