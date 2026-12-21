@@ -62,14 +62,29 @@ test("Hostname comparison is case-insensitive", function () {
     ),
     "/releases/latest-qa/OneForma-modern-0.1.27-qa.dmg"
   );
+  assert.equal(
+    download.resolveDownloadUrl(PROD_MAC_URL, "DOWNLOAD.ONEFORMA.COM"),
+    "https://oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net/releases/latest-prod/OneForma-modern-0.1.26.dmg"
+  );
+  assert.equal(
+    download.resolveDownloadUrl(PROD_WIN_URL, "DOWNLOAD.ONEFORMA.COM"),
+    PROD_WIN_URL
+  );
 });
 
-test("download.oneforma.com keeps GitHub Releases URLs unchanged", function () {
+test("download.oneforma.com routes macOS .dmg to Azure Front Door and keeps Windows .exe on GitHub Releases", function () {
   var host = "download.oneforma.com";
   assert.equal(download.isSameOriginReleaseHost(host), false);
-  assert.equal(download.resolveDownloadUrl(PROD_MAC_URL, host), PROD_MAC_URL);
+  assert.equal(
+    download.resolveDownloadUrl(PROD_MAC_URL, host),
+    "https://oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net/releases/latest-prod/OneForma-modern-0.1.26.dmg"
+  );
+  assert.equal(
+    download.resolveDownloadUrl(QA_MAC_URL, host),
+    "https://oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net/releases/latest-qa/OneForma-modern-0.1.27-qa.dmg"
+  );
   assert.equal(download.resolveDownloadUrl(PROD_WIN_URL, host), PROD_WIN_URL);
-  assert.equal(download.resolveDownloadUrl(QA_MAC_URL, host), QA_MAC_URL);
+  assert.equal(download.resolveDownloadUrl(QA_WIN_URL, host), QA_WIN_URL);
 });
 
 test("centific-cn.github.io keeps GitHub Releases URLs unchanged", function () {
@@ -95,4 +110,11 @@ test("Non-matching tags or non-release URLs are returned unchanged even on Azure
 
   assert.equal(download.resolveDownloadUrl(otherTagUrl, host), otherTagUrl);
   assert.equal(download.resolveDownloadUrl(tagPageUrl, host), tagPageUrl);
+
+  var prodHost = "download.oneforma.com";
+  var zipUrl =
+    "https://github.com/centific-cn/OneformaClient-releases/releases/download/latest-prod/OneForma-modern-0.1.26.zip";
+  assert.equal(download.resolveDownloadUrl(otherTagUrl, prodHost), otherTagUrl);
+  assert.equal(download.resolveDownloadUrl(tagPageUrl, prodHost), tagPageUrl);
+  assert.equal(download.resolveDownloadUrl(zipUrl, prodHost), zipUrl);
 });
