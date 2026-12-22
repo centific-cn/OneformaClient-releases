@@ -166,6 +166,12 @@ a.system-download-card__button:hover {
   content: "";
 }
 
+.system-download-cards.system-download-cards--inline {
+  position: static;
+  margin: 32px auto 48px;
+  transform: none;
+}
+
 .setup-section {
   margin-top: 165px;
   padding: 36px 20px;
