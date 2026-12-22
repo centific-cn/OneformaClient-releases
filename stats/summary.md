@@ -1,6 +1,6 @@
 # Release download counts
 
-Snapshot date: 2026-12-21 (UTC).
+Snapshot date: 2026-12-22 (UTC).
 
 Total is GitHub's lifetime count for that asset id, taken on the snapshot date. New is the change since the previous snapshot of the same id, and Since is that previous snapshot's date. A Since date more than one day earlier means a run was missed and New covers the whole gap. `first seen` means this upload has no earlier snapshot, which is also what a replaced file looks like: the old id stops and the new one starts at zero.
 
@@ -12,23 +12,24 @@ dmg, exe, and zip are installs and auto-updates. yml files are updater checks. b
 
 | File | Total | New | Since |
 | --- | ---: | ---: | --- |
-| OneForma-modern-0.1.26.dmg | 19 | 1 | 2026-12-20 |
-| OneForma-modern-0.1.25.exe | 49 | 1 | 2026-12-20 |
-| OneForma-modern-0.1.26.zip | 11 | 0 | 2026-12-20 |
+| OneForma-modern-0.1.29.dmg | 6 | first seen | — |
+| OneForma-modern-0.1.25.exe | 61 | 12 | 2026-12-21 |
+| OneForma-modern-0.1.29.zip | 7 | first seen | — |
 
 ### Update metadata
 
 | File | Total | New | Since |
 | --- | ---: | ---: | --- |
-| OneForma-modern-0.1.21.exe.blockmap | 13 | 0 | 2026-12-20 |
-| OneForma-modern-0.1.21.zip.blockmap | 5 | 0 | 2026-12-20 |
-| OneForma-modern-0.1.24.exe.blockmap | 25 | 0 | 2026-12-20 |
-| OneForma-modern-0.1.24.zip.blockmap | 4 | 0 | 2026-12-20 |
-| OneForma-modern-0.1.25.exe.blockmap | 23 | 0 | 2026-12-20 |
-| OneForma-modern-0.1.25.zip.blockmap | 9 | 0 | 2026-12-20 |
-| OneForma-modern-0.1.26.zip.blockmap | 5 | 0 | 2026-12-20 |
-| latest-mac.yml | 1738 | 359 | 2026-12-20 |
-| latest-win.yml | 271 | 37 | 2026-12-20 |
+| OneForma-modern-0.1.21.exe.blockmap | 13 | 0 | 2026-12-21 |
+| OneForma-modern-0.1.21.zip.blockmap | 5 | 0 | 2026-12-21 |
+| OneForma-modern-0.1.24.exe.blockmap | 25 | 0 | 2026-12-21 |
+| OneForma-modern-0.1.24.zip.blockmap | 4 | 0 | 2026-12-21 |
+| OneForma-modern-0.1.25.exe.blockmap | 32 | 9 | 2026-12-21 |
+| OneForma-modern-0.1.25.zip.blockmap | 9 | 0 | 2026-12-21 |
+| OneForma-modern-0.1.26.zip.blockmap | 10 | 5 | 2026-12-21 |
+| OneForma-modern-0.1.29.zip.blockmap | 6 | first seen | — |
+| latest-mac.yml | 110 | first seen | — |
+| latest-win.yml | 376 | 105 | 2026-12-21 |
 
 ## latest-qa
 
@@ -36,26 +37,27 @@ dmg, exe, and zip are installs and auto-updates. yml files are updater checks. b
 
 | File | Total | New | Since |
 | --- | ---: | ---: | --- |
-| OneForma-modern-qa-0.1.27.dmg | 3 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.25.exe | 2 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.27.zip | 3 | 0 | 2026-12-20 |
+| OneForma-modern-qa-0.1.28.dmg | 4 | first seen | — |
+| OneForma-modern-qa-0.1.25.exe | 4 | 2 | 2026-12-21 |
+| OneForma-modern-qa-0.1.28.zip | 1 | first seen | — |
 
 ### Update metadata
 
 | File | Total | New | Since |
 | --- | ---: | ---: | --- |
-| OneForma-modern-qa-0.1.22.exe.blockmap | 1 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.22.zip.blockmap | 0 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.23.exe.blockmap | 3 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.23.zip.blockmap | 1 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.24.exe.blockmap | 1 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.24.zip.blockmap | 0 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.25.exe.blockmap | 1 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.25.zip.blockmap | 0 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.26.zip.blockmap | 0 | 0 | 2026-12-20 |
-| OneForma-modern-qa-0.1.27.zip.blockmap | 3 | 0 | 2026-12-20 |
-| latest-mac.yml | 13 | 1 | 2026-12-20 |
-| latest-win.yml | 6598 | 783 | 2026-12-20 |
+| OneForma-modern-qa-0.1.22.exe.blockmap | 1 | 0 | 2026-12-21 |
+| OneForma-modern-qa-0.1.22.zip.blockmap | 0 | 0 | 2026-12-21 |
+| OneForma-modern-qa-0.1.23.exe.blockmap | 3 | 0 | 2026-12-21 |
+| OneForma-modern-qa-0.1.23.zip.blockmap | 1 | 0 | 2026-12-21 |
+| OneForma-modern-qa-0.1.24.exe.blockmap | 1 | 0 | 2026-12-21 |
+| OneForma-modern-qa-0.1.24.zip.blockmap | 0 | 0 | 2026-12-21 |
+| OneForma-modern-qa-0.1.25.exe.blockmap | 1 | 0 | 2026-12-21 |
+| OneForma-modern-qa-0.1.25.zip.blockmap | 0 | 0 | 2026-12-21 |
+| OneForma-modern-qa-0.1.26.zip.blockmap | 0 | 0 | 2026-12-21 |
+| OneForma-modern-qa-0.1.27.zip.blockmap | 4 | 1 | 2026-12-21 |
+| OneForma-modern-qa-0.1.28.zip.blockmap | 1 | first seen | — |
+| latest-mac.yml | 2 | first seen | — |
+| latest-win.yml | 7693 | 1095 | 2026-12-21 |
 
 ## latest-preuat
 
