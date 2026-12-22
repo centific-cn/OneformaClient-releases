@@ -11,6 +11,31 @@
     <section class="setup-section">
       <div class="setup-section__inner">
         <a class="back-home" href="index.html">← All platforms</a>
+        <h2 class="setup-section__title">QA installers</h2>
+        <div class="system-download-cards system-download-cards--inline">
+          <article class="system-download-card" data-platform="mac">
+            <img class="system-download-card__icon" src="./assets/ios-icon.svg" alt="Mac OS">
+            <h2 class="system-download-card__title">Mac OS</h2>
+            <p class="system-download-card__version" data-version-line>macOS 12+ · Universal</p>
+            <a class="system-download-card__button" data-download-button href="https://github.com/centific-cn/OneformaClient-releases/releases/tag/latest-qa">DOWNLOAD THE QA DMG</a>
+            <ul class="system-download-card__tips">
+              <li>Internal QA build, connects to the QA server</li>
+              <li>Uninstall any other OneForma build first</li>
+              <li>Open the disk image and drag OneForma into Applications</li>
+            </ul>
+          </article>
+          <article class="system-download-card" data-platform="windows">
+            <img class="system-download-card__icon" src="./assets/windows-icon.svg" alt="Windows">
+            <h2 class="system-download-card__title">Windows</h2>
+            <p class="system-download-card__version" data-version-line>Windows 10/11 · 64-bit</p>
+            <a class="system-download-card__button" data-download-button href="https://github.com/centific-cn/OneformaClient-releases/releases/tag/latest-qa">DOWNLOAD THE QA INSTALLER</a>
+            <ul class="system-download-card__tips">
+              <li>Internal QA build, connects to the QA server</li>
+              <li>Uninstall any other OneForma build first</li>
+              <li>Run the installer from File Explorer</li>
+            </ul>
+          </article>
+        </div>
         <h2 class="setup-section__title">QA tester walkthrough</h2>
         <p>
           Step-by-step guide for the historical 0.1.6 Windows QA round:
@@ -25,5 +50,9 @@
       </div>
     </section>
   </main>
+  <script src="download.js"></script>
+  <script>
+    OneformaDownload.initPage({ releaseTag: "latest-qa" });
+  </script>
 </body>
 </html>

@@ -15,8 +15,9 @@
   var FRONT_DOOR_MAC_DOWNLOAD_HOSTS = ["download.oneforma.com"];
   var FRONT_DOOR_RELEASES_BASE =
     "https://oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net/releases/";
-  // This site serves the production release only. Other environments are GitHub Releases, not pages here.
+  // Default release. qa.html opts into "latest-qa" through initPage({ releaseTag }).
   var RELEASE_TAG = "latest-prod";
+  var releaseRequests = {};
 
   function getCurrentHostname() {
     if (typeof window !== "undefined" && window.location && window.location.hostname) {
@@ -68,18 +69,61 @@
   }
 
   function versionFromAssetName(name) {
-    var match = /OneForma-modern-(.+)\.(dmg|exe)/i.exec(name || "");
+    var match = /OneForma-modern-(?:qa-)?(.+)\.(dmg|exe)/i.exec(name || "");
     return match ? match[1] : "";
   }
 
-  function fetchRelease() {
-    var tag = RELEASE_TAG;
-    return fetch(
-      "https://api.github.com/repos/" + RELEASES_REPO + "/releases/tags/" + tag,
-      { headers: { Accept: "application/vnd.github+json" } }
-    ).then(function (res) {
-      return res.ok ? res.json() : null;
-    });
+  // Both cards share one request: the anonymous API quota is 60 req/h per IP.
+  function fetchRelease(tag) {
+    if (!releaseRequests[tag]) {
+      releaseRequests[tag] = fetch(
+        "https://api.github.com/repos/" + RELEASES_REPO + "/releases/tags/" + tag,
+        { headers: { Accept: "application/vnd.github+json" } }
+      ).then(function (res) {
+        return res.ok ? res.json() : null;
+      });
+    }
+    return releaseRequests[tag];
+  }
+
+  // latest-mac.yml names only the updater .zip; the .dmg is published beside it
+  // under the same base name.
+  function macAssetFromManifest(text, tag) {
+    var match = /^path:\s*['"]?(OneForma-modern-[\w.-]+)\.zip['"]?\s*$/m.exec(text || "");
+    return match ? { url: ALLOWED_PREFIX + tag + "/" + match[1] + ".dmg" } : null;
+  }
+
+  // Same-origin hosts only: Front Door sends no CORS header, so
+  // download.oneforma.com cannot read this manifest and uses the GitHub API.
+  function fetchMacManifestAsset(tag) {
+    return fetch("/releases/" + tag + "/latest-mac.yml")
+      .then(function (res) {
+        return res.ok ? res.text() : "";
+      })
+      .then(function (text) {
+        return macAssetFromManifest(text, tag);
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  // Non-production .exe files may not be mirrored to Azure, so keep the GitHub
+  // link until the same-origin copy is confirmed.
+  function setDownloadHref(button, url, tag) {
+    var resolved = resolveDownloadUrl(url);
+    if (tag === RELEASE_TAG || resolved === url || !/\.exe$/i.test(url)) {
+      button.href = resolved;
+      return;
+    }
+    button.href = url;
+    fetch(resolved, { method: "HEAD" })
+      .then(function (res) {
+        if (res.ok) {
+          button.href = resolved;
+        }
+      })
+      .catch(function () {});
   }
 
   function pickAsset(assets, ext) {
@@ -96,18 +140,19 @@
     });
   }
 
-  // Primary data source is the same-origin static feed (docs/feed/latest-prod.json,
-  // committed by the publish job) — api.github.com is anonymous 60 req/h per IP
+  // Primary data source is the same-origin static feed (docs/feed/<tag>.json,
+  // committed by the publish job; only latest-prod has one today) — api.github.com is anonymous 60 req/h per IP
   // and chronically rate-limited on shared/CN egress, which silently left the
   // buttons on their fallback tag-page href. The API below stays as fallback.
-  function wireCard(platform, feedAsset) {
+  function wireCard(platform, feedAsset, releaseTag) {
+    var tag = releaseTag || RELEASE_TAG;
     var card = document.querySelector('.system-download-card[data-platform="' + platform + '"]');
     if (!card) {
       return;
     }
     var button = card.querySelector("[data-download-button]");
     var versionEl = card.querySelector("[data-version-line]");
-    var fallback = "https://github.com/" + RELEASES_REPO + "/releases/tag/" + RELEASE_TAG;
+    var fallback = "https://github.com/" + RELEASES_REPO + "/releases/tag/" + tag;
     var platformLabel = platform === "mac" ? "macOS 12+ · Universal" : "Windows 10/11 · 64-bit";
 
     if (
@@ -119,7 +164,7 @@
         versionEl.textContent = (versionFromAssetName(feedAsset.url) || "") + " · " + platformLabel;
       }
       if (button) {
-        button.href = resolveDownloadUrl(feedAsset.url);
+        setDownloadHref(button, feedAsset.url, tag);
         button.removeAttribute("aria-disabled");
       }
       return;
@@ -133,7 +178,7 @@
       button.removeAttribute("aria-disabled");
     }
 
-    fetchRelease()
+    fetchRelease(tag)
       .then(function (data) {
         if (!data) {
           // API unreachable (rate limit / network): say so instead of leaving
@@ -165,7 +210,7 @@
           versionEl.textContent = (version ? version + " · " : "") + platformLabel;
         }
         if (button) {
-          button.href = resolveDownloadUrl(asset.browser_download_url);
+          setDownloadHref(button, asset.browser_download_url, tag);
         }
       })
       .catch(function () {
@@ -179,8 +224,9 @@
       });
   }
 
-  function wireVisibleCards() {
-    fetch("feed/" + RELEASE_TAG + ".json")
+  function wireVisibleCards(releaseTag) {
+    var tag = releaseTag || RELEASE_TAG;
+    fetch("feed/" + tag + ".json")
       .then(function (res) {
         return res.ok ? res.json() : null;
       })
@@ -193,7 +239,13 @@
             return;
           }
           var feedAsset = feed && feed[platform === "mac" ? "mac" : "win"];
-          wireCard(platform, feedAsset || null);
+          if (!feedAsset && platform === "mac" && tag !== RELEASE_TAG && isSameOriginReleaseHost()) {
+            fetchMacManifestAsset(tag).then(function (manifestAsset) {
+              wireCard(platform, manifestAsset, tag);
+            });
+            return;
+          }
+          wireCard(platform, feedAsset || null, tag);
         });
       });
   }
@@ -232,7 +284,7 @@
 
   function initPage(options) {
     options = options || {};
-    wireVisibleCards();
+    wireVisibleCards(options.releaseTag);
     if (options.setupTab) {
       initSetupGuideTabs(options.setupTab);
     }
