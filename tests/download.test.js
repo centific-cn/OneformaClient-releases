@@ -64,27 +64,33 @@ test("Hostname comparison is case-insensitive", function () {
   );
   assert.equal(
     download.resolveDownloadUrl(PROD_MAC_URL, "DOWNLOAD.ONEFORMA.COM"),
-    "https://oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net/releases/latest-prod/OneForma-modern-0.1.26.dmg"
+    "/releases/latest-prod/OneForma-modern-0.1.26.dmg"
   );
   assert.equal(
     download.resolveDownloadUrl(PROD_WIN_URL, "DOWNLOAD.ONEFORMA.COM"),
-    PROD_WIN_URL
+    "/releases/latest-prod/OneForma-modern-0.1.25.exe"
   );
 });
 
-test("download.oneforma.com routes macOS .dmg to Azure Front Door and keeps Windows .exe on GitHub Releases", function () {
+test("download.oneforma.com resolves latest-prod and latest-qa to same-origin relative paths", function () {
   var host = "download.oneforma.com";
-  assert.equal(download.isSameOriginReleaseHost(host), false);
+  assert.equal(download.isSameOriginReleaseHost(host), true);
   assert.equal(
     download.resolveDownloadUrl(PROD_MAC_URL, host),
-    "https://oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net/releases/latest-prod/OneForma-modern-0.1.26.dmg"
+    "/releases/latest-prod/OneForma-modern-0.1.26.dmg"
   );
   assert.equal(
     download.resolveDownloadUrl(QA_MAC_URL, host),
-    "https://oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net/releases/latest-qa/OneForma-modern-0.1.27-qa.dmg"
+    "/releases/latest-qa/OneForma-modern-0.1.27-qa.dmg"
   );
-  assert.equal(download.resolveDownloadUrl(PROD_WIN_URL, host), PROD_WIN_URL);
-  assert.equal(download.resolveDownloadUrl(QA_WIN_URL, host), QA_WIN_URL);
+  assert.equal(
+    download.resolveDownloadUrl(PROD_WIN_URL, host),
+    "/releases/latest-prod/OneForma-modern-0.1.25.exe"
+  );
+  assert.equal(
+    download.resolveDownloadUrl(QA_WIN_URL, host),
+    "/releases/latest-qa/OneForma-modern-0.1.27-qa.exe"
+  );
 });
 
 test("centific-cn.github.io keeps GitHub Releases URLs unchanged", function () {
@@ -112,11 +118,8 @@ test("Non-matching tags or non-release URLs are returned unchanged even on Azure
   assert.equal(download.resolveDownloadUrl(tagPageUrl, host), tagPageUrl);
 
   var prodHost = "download.oneforma.com";
-  var zipUrl =
-    "https://github.com/centific-cn/OneformaClient-releases/releases/download/latest-prod/OneForma-modern-0.1.26.zip";
   assert.equal(download.resolveDownloadUrl(otherTagUrl, prodHost), otherTagUrl);
   assert.equal(download.resolveDownloadUrl(tagPageUrl, prodHost), tagPageUrl);
-  assert.equal(download.resolveDownloadUrl(zipUrl, prodHost), zipUrl);
 });
 
 var fs = require("node:fs");
@@ -124,10 +127,10 @@ var path = require("node:path");
 
 var GITHUB_DOWNLOADS =
   "https://github.com/centific-cn/OneformaClient-releases/releases/download/";
-var FRONT_DOOR = "https://oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net";
-var AZURE_HOSTS = [
+var SAME_ORIGIN_HOSTS = [
   "oneformareleasesprod.z7.web.core.windows.net",
   "oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net",
+  "download.oneforma.com",
 ];
 var QA_API =
   "https://api.github.com/repos/centific-cn/OneformaClient-releases/releases/tags/latest-qa";
@@ -220,19 +223,7 @@ async function loadPage(t, hostname, options, routes, offline) {
 
 var QA_OPTIONS = { releaseTag: "latest-qa" };
 
-test("QA page on download.oneforma.com links the .dmg to Front Door and the .exe to GitHub", async function (t) {
-  var routes = {};
-  routes[QA_API] = QA_RELEASE;
-  var page = await loadPage(t, "download.oneforma.com", QA_OPTIONS, routes);
-
-  assert.equal(page.mac.button.href, FRONT_DOOR + "/releases/" + QA_DMG);
-  assert.equal(page.mac.version.textContent, "0.1.28 · macOS 12+ · Universal");
-  assert.equal(page.windows.button.href, GITHUB_DOWNLOADS + QA_EXE);
-  assert.equal(page.windows.version.textContent, "0.1.25 · Windows 10/11 · 64-bit");
-  assert.deepEqual(page.requests, ["feed/latest-qa.json", QA_API]);
-});
-
-AZURE_HOSTS.forEach(function (host) {
+SAME_ORIGIN_HOSTS.forEach(function (host) {
   test("QA page on " + host + " resolves the .dmg from the same-origin manifest", async function (t) {
     var routes = {};
     routes[QA_MANIFEST] = QA_MANIFEST_TEXT;
@@ -256,19 +247,26 @@ AZURE_HOSTS.forEach(function (host) {
 });
 
 test("QA page uses feed/latest-qa.json without calling the API once it is published", async function (t) {
-  var page = await loadPage(t, "download.oneforma.com", QA_OPTIONS, {
+  var routes = {
     "feed/latest-qa.json": {
       mac: { url: GITHUB_DOWNLOADS + QA_DMG },
       win: { url: GITHUB_DOWNLOADS + QA_EXE },
     },
-  });
-  assert.equal(page.mac.button.href, FRONT_DOOR + "/releases/" + QA_DMG);
-  assert.equal(page.windows.button.href, GITHUB_DOWNLOADS + QA_EXE);
-  assert.deepEqual(page.requests, ["feed/latest-qa.json"]);
+  };
+  var missingExe = await loadPage(t, "download.oneforma.com", QA_OPTIONS, routes);
+  assert.equal(missingExe.mac.button.href, "/releases/" + QA_DMG);
+  assert.equal(missingExe.windows.button.href, GITHUB_DOWNLOADS + QA_EXE);
+  assert.deepEqual(missingExe.requests, ["feed/latest-qa.json", "/releases/" + QA_EXE]);
+
+  routes["/releases/" + QA_EXE] = "";
+  var mirroredExe = await loadPage(t, "download.oneforma.com", QA_OPTIONS, routes);
+  assert.equal(mirroredExe.mac.button.href, "/releases/" + QA_DMG);
+  assert.equal(mirroredExe.windows.button.href, "/releases/" + QA_EXE);
+  assert.deepEqual(mirroredExe.requests, ["feed/latest-qa.json", "/releases/" + QA_EXE]);
 });
 
 test("QA page falls back to the latest-qa release page when nothing is reachable", async function (t) {
-  for (var host of ["download.oneforma.com"].concat(AZURE_HOSTS)) {
+  for (var host of SAME_ORIGIN_HOSTS) {
     for (var offline of [true, false]) {
       var page = await loadPage(t, host, QA_OPTIONS, {}, offline);
       [page.mac, page.windows].forEach(function (card) {
@@ -284,9 +282,9 @@ test("Production page still reads only the latest-prod feed on every host", asyn
     "feed/latest-prod.json": { mac: { url: PROD_MAC_URL }, win: { url: PROD_WIN_URL } },
   };
   var expected = {
-    "download.oneforma.com": [FRONT_DOOR + "/releases/latest-prod/OneForma-modern-0.1.26.dmg", PROD_WIN_URL],
+    "centific-cn.github.io": [PROD_MAC_URL, PROD_WIN_URL],
   };
-  AZURE_HOSTS.forEach(function (host) {
+  SAME_ORIGIN_HOSTS.forEach(function (host) {
     expected[host] = [
       "/releases/latest-prod/OneForma-modern-0.1.26.dmg",
       "/releases/latest-prod/OneForma-modern-0.1.25.exe",
