@@ -2,19 +2,12 @@
   var RELEASES_REPO = "centific-cn/OneformaClient-releases";
   var ALLOWED_PREFIX = "https://github.com/" + RELEASES_REPO + "/releases/download/";
   // Hostnames that serve release binaries from same-origin /releases/<tag>/<file>.
-  // During Step 4 DNS cutover, add "download.oneforma.com" to this list to switch
-  // it to same-origin relative paths.
   var SAME_ORIGIN_RELEASE_HOSTS = [
     "oneformareleasesprod.z7.web.core.windows.net",
     "oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net",
+    "download.oneforma.com",
   ];
   var SAME_ORIGIN_RELEASE_TAGS = ["latest-prod/", "latest-qa/"];
-  // download.oneforma.com is still served by GitHub Pages (no /releases/ directory),
-  // so macOS installers (.dmg) there are linked to Azure Front Door by absolute URL.
-  // Windows installers (.exe) stay on GitHub Releases until the Windows cutover.
-  var FRONT_DOOR_MAC_DOWNLOAD_HOSTS = ["download.oneforma.com"];
-  var FRONT_DOOR_RELEASES_BASE =
-    "https://oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net/releases/";
   // Default release. qa.html opts into "latest-qa" through initPage({ releaseTag }).
   var RELEASE_TAG = "latest-prod";
   var releaseRequests = {};
@@ -36,20 +29,11 @@
     });
   }
 
-  function isFrontDoorMacDownloadHost(hostname) {
-    var host = String(hostname !== undefined ? hostname : getCurrentHostname()).toLowerCase();
-    return FRONT_DOOR_MAC_DOWNLOAD_HOSTS.some(function (allowed) {
-      return allowed.toLowerCase() === host;
-    });
-  }
-
   function resolveDownloadUrl(url, hostname) {
     if (!url || typeof url !== "string") {
       return url;
     }
-    var sameOrigin = isSameOriginReleaseHost(hostname);
-    var frontDoorMac = !sameOrigin && isFrontDoorMacDownloadHost(hostname);
-    if (!sameOrigin && !frontDoorMac) {
+    if (!isSameOriginReleaseHost(hostname)) {
       return url;
     }
     if (url.indexOf(ALLOWED_PREFIX) !== 0) {
@@ -62,10 +46,7 @@
     if (!isSupportedTag) {
       return url;
     }
-    if (sameOrigin) {
-      return "/releases/" + relPath;
-    }
-    return /\.dmg$/i.test(relPath) ? FRONT_DOOR_RELEASES_BASE + relPath : url;
+    return "/releases/" + relPath;
   }
 
   function versionFromAssetName(name) {
@@ -93,8 +74,8 @@
     return match ? { url: ALLOWED_PREFIX + tag + "/" + match[1] + ".dmg" } : null;
   }
 
-  // Same-origin hosts only: Front Door sends no CORS header, so
-  // download.oneforma.com cannot read this manifest and uses the GitHub API.
+  // Same-origin hosts only: Front Door sends no CORS header, so cross-origin
+  // hosts cannot read this manifest and fall back to the GitHub API.
   function fetchMacManifestAsset(tag) {
     return fetch("/releases/" + tag + "/latest-mac.yml")
       .then(function (res) {
