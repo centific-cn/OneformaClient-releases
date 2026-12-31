@@ -71,7 +71,18 @@
   // under the same base name.
   function macAssetFromManifest(text, tag) {
     var match = /^path:\s*['"]?(OneForma-modern-[\w.-]+)\.zip['"]?\s*$/m.exec(text || "");
-    return match ? { url: ALLOWED_PREFIX + tag + "/" + match[1] + ".dmg" } : null;
+    if (!match || match[1].indexOf("..") !== -1) {
+      return null;
+    }
+    return { url: ALLOWED_PREFIX + tag + "/" + match[1] + ".dmg" };
+  }
+
+  function winAssetFromManifest(text, tag) {
+    var match = /^path:\s*['"]?(OneForma-modern-[\w.-]+\.exe)['"]?\s*$/m.exec(text || "");
+    if (!match || match[1].indexOf("..") !== -1) {
+      return null;
+    }
+    return { url: ALLOWED_PREFIX + tag + "/" + match[1], fromManifest: true };
   }
 
   // Same-origin hosts only: Front Door sends no CORS header, so cross-origin
@@ -89,11 +100,25 @@
       });
   }
 
+  function fetchWinManifestAsset(tag) {
+    return fetch("/releases/" + tag + "/latest-win.yml")
+      .then(function (res) {
+        return res.ok ? res.text() : "";
+      })
+      .then(function (text) {
+        return winAssetFromManifest(text, tag);
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
   // Non-production .exe files may not be mirrored to Azure, so keep the GitHub
-  // link until the same-origin copy is confirmed.
-  function setDownloadHref(button, url, tag) {
+  // link until the same-origin copy is confirmed (unless already resolved from
+  // the same-origin latest-win.yml manifest).
+  function setDownloadHref(button, url, tag, skipHeadCheck) {
     var resolved = resolveDownloadUrl(url);
-    if (tag === RELEASE_TAG || resolved === url || !/\.exe$/i.test(url)) {
+    if (skipHeadCheck || tag === RELEASE_TAG || resolved === url || !/\.exe$/i.test(url)) {
       button.href = resolved;
       return;
     }
@@ -145,7 +170,7 @@
         versionEl.textContent = (versionFromAssetName(feedAsset.url) || "") + " · " + platformLabel;
       }
       if (button) {
-        setDownloadHref(button, feedAsset.url, tag);
+        setDownloadHref(button, feedAsset.url, tag, Boolean(feedAsset.fromManifest));
         button.removeAttribute("aria-disabled");
       }
       return;
@@ -220,8 +245,10 @@
             return;
           }
           var feedAsset = feed && feed[platform === "mac" ? "mac" : "win"];
-          if (!feedAsset && platform === "mac" && tag !== RELEASE_TAG && isSameOriginReleaseHost()) {
-            fetchMacManifestAsset(tag).then(function (manifestAsset) {
+          if (!feedAsset && tag !== RELEASE_TAG && isSameOriginReleaseHost()) {
+            var fetchManifest =
+              platform === "mac" ? fetchMacManifestAsset : fetchWinManifestAsset;
+            fetchManifest(tag).then(function (manifestAsset) {
               wireCard(platform, manifestAsset, tag);
             });
             return;
@@ -275,6 +302,7 @@
     SAME_ORIGIN_RELEASE_HOSTS: SAME_ORIGIN_RELEASE_HOSTS,
     isSameOriginReleaseHost: isSameOriginReleaseHost,
     resolveDownloadUrl: resolveDownloadUrl,
+    winAssetFromManifest: winAssetFromManifest,
     wireCard: wireCard,
     initSetupGuideTabs: initSetupGuideTabs,
     activateSetupGuide: activateSetupGuide,

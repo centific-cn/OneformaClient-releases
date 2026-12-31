@@ -107,6 +107,62 @@ test("Unknown, empty, or missing hostnames fall back to GitHub Releases URLs unc
   });
 });
 
+test("Spoofed and look-alike hostnames are rejected", function () {
+  [
+    "download.oneforma.com.evil.com",
+    "evil-download.oneforma.com",
+    "sub.download.oneforma.com",
+    "DOWNLOAD.ONEFORMA.COM.EVIL.COM",
+    "EVIL-DOWNLOAD.ONEFORMA.COM",
+    "SUB.DOWNLOAD.ONEFORMA.COM",
+    "oneforma-releases-gac9fmaafgexbug0.a01.azurefd.net.evil.com",
+    "evil-oneformareleasesprod.z7.web.core.windows.net",
+  ].forEach(function (host) {
+    assert.equal(download.isSameOriginReleaseHost(host), false, host);
+    assert.equal(download.resolveDownloadUrl(PROD_MAC_URL, host), PROD_MAC_URL, host);
+    assert.equal(download.resolveDownloadUrl(QA_WIN_URL, host), QA_WIN_URL, host);
+  });
+});
+
+test("Non-GitHub and malicious URLs are never rewritten to same-origin paths", function () {
+  var host = "download.oneforma.com";
+  [
+    "https://evil.com/releases/download/latest-prod/OneForma-modern-0.1.29.exe",
+    "https://github.com/other-org/OneformaClient-releases/releases/download/latest-prod/OneForma-modern-0.1.29.exe",
+    "http://github.com/centific-cn/OneformaClient-releases/releases/download/latest-prod/OneForma-modern-0.1.29.exe",
+    "javascript:alert(1)",
+    "//evil.com/latest-prod/OneForma-modern-0.1.29.exe",
+  ].forEach(function (badUrl) {
+    assert.equal(download.resolveDownloadUrl(badUrl, host), badUrl, badUrl);
+  });
+});
+
+test("winAssetFromManifest validates plain filename, extension, and rejects traversal/URLs", function () {
+  assert.deepEqual(
+    download.winAssetFromManifest(
+      "version: 0.1.29\npath: OneForma-modern-qa-0.1.29.exe\n",
+      "latest-qa"
+    ),
+    {
+      url: "https://github.com/centific-cn/OneformaClient-releases/releases/download/latest-qa/OneForma-modern-qa-0.1.29.exe",
+      fromManifest: true,
+    }
+  );
+  [
+    "path: ../OneForma-modern-qa-0.1.29.exe",
+    "path: OneForma-modern-..exe",
+    "path: sub/OneForma-modern-qa-0.1.29.exe",
+    "path: https://evil.com/OneForma-modern-qa-0.1.29.exe",
+    "path: //evil.com/OneForma-modern-qa-0.1.29.exe",
+    "path: OneForma-modern-qa-0.1.29.dmg",
+    "path: OneForma-modern-qa-0.1.29.zip",
+    "path: evil.exe",
+    "",
+  ].forEach(function (badManifest) {
+    assert.equal(download.winAssetFromManifest(badManifest, "latest-qa"), null, badManifest);
+  });
+});
+
 test("Non-matching tags or non-release URLs are returned unchanged even on Azure hosts", function () {
   var host = "oneformareleasesprod.z7.web.core.windows.net";
   var otherTagUrl =
@@ -137,11 +193,16 @@ var QA_API =
 var QA_TAG_PAGE =
   "https://github.com/centific-cn/OneformaClient-releases/releases/tag/latest-qa";
 var QA_MANIFEST = "/releases/latest-qa/latest-mac.yml";
+var QA_WIN_MANIFEST = "/releases/latest-qa/latest-win.yml";
 var QA_DMG = "latest-qa/OneForma-modern-qa-0.1.28.dmg";
 var QA_EXE = "latest-qa/OneForma-modern-qa-0.1.25.exe";
+var QA_WIN_MANIFEST_EXE = "latest-qa/OneForma-modern-qa-0.1.29.exe";
 var QA_MANIFEST_TEXT =
   "version: 0.1.28\nfiles:\n  - url: OneForma-modern-qa-0.1.28.zip\n    size: 1\n" +
   "path: OneForma-modern-qa-0.1.28.zip\nsha512: abc==\n";
+var QA_WIN_MANIFEST_TEXT =
+  "version: 0.1.29\nfiles:\n  - url: OneForma-modern-qa-0.1.29.exe\n    size: 1\n" +
+  "path: OneForma-modern-qa-0.1.29.exe\nsha512: abc==\n";
 var QA_RELEASE = {
   assets: [
     "latest-qa/latest-mac.yml",
@@ -224,16 +285,20 @@ async function loadPage(t, hostname, options, routes, offline) {
 var QA_OPTIONS = { releaseTag: "latest-qa" };
 
 SAME_ORIGIN_HOSTS.forEach(function (host) {
-  test("QA page on " + host + " resolves the .dmg from the same-origin manifest", async function (t) {
+  test("QA page on " + host + " resolves the .dmg and .exe from same-origin manifests without calling GitHub API", async function (t) {
     var routes = {};
     routes[QA_MANIFEST] = QA_MANIFEST_TEXT;
+    routes[QA_WIN_MANIFEST] = QA_WIN_MANIFEST_TEXT;
     var page = await loadPage(t, host, QA_OPTIONS, routes);
 
     assert.equal(page.mac.button.href, "/releases/" + QA_DMG);
     assert.equal(page.mac.version.textContent, "0.1.28 · macOS 12+ · Universal");
+    assert.equal(page.windows.button.href, "/releases/" + QA_WIN_MANIFEST_EXE);
+    assert.equal(page.windows.version.textContent, "0.1.29 · Windows 10/11 · 64-bit");
+    assert.ok(!page.requests.includes(QA_API), "should not call api.github.com when manifests succeed");
   });
 
-  test("QA page on " + host + " uses the same-origin .exe only when it exists", async function (t) {
+  test("QA page on " + host + " uses the same-origin .exe only when it exists (API fallback)", async function (t) {
     var routes = {};
     routes[QA_API] = QA_RELEASE;
     var missing = await loadPage(t, host, QA_OPTIONS, routes);
@@ -244,6 +309,15 @@ SAME_ORIGIN_HOSTS.forEach(function (host) {
     var mirrored = await loadPage(t, host, QA_OPTIONS, routes);
     assert.equal(mirrored.windows.button.href, "/releases/" + QA_EXE);
   });
+});
+
+test("QA page on non-same-origin host does not fetch same-origin manifests", async function (t) {
+  var routes = {};
+  routes[QA_API] = QA_RELEASE;
+  var page = await loadPage(t, "centific-cn.github.io", QA_OPTIONS, routes);
+  assert.equal(page.mac.button.href, GITHUB_DOWNLOADS + QA_DMG);
+  assert.equal(page.windows.button.href, GITHUB_DOWNLOADS + QA_EXE);
+  assert.deepEqual(page.requests, ["feed/latest-qa.json", QA_API]);
 });
 
 test("QA page uses feed/latest-qa.json without calling the API once it is published", async function (t) {
